@@ -13,11 +13,11 @@ petals, paper-cut / shadow-puppet restraint).
 
 ![ten frames from the release render, one every 5.7 s](docs/contact_sheet.jpg)
 
-## Four films, one engine
+## Five films, one engine
 
 Every colour, light and title comes from a preset in `src/scenes.js`, so the same set,
-choreography and camera make four different films. Pick one with `?scene=`, or press
-1-4 on the live page.
+choreography and camera make four different films, and a fifth builds its own set. Pick one
+with `?scene=`, or press 1-5 on the live page.
 
 | | Film | Live | Mood |
 |---|---|---|---|
@@ -25,6 +25,7 @@ choreography and camera make four different films. Pick one with `?scene=`, or p
 | 月 | Moonlight | [`?scene=moon`](https://ryx168.github.io/hk4rw_Qz7mNp_vL2d/?scene=moon) | full moon, silver lake streak, pale blossoms, twinkling stars |
 | 梅 | Winter Plum | [`?scene=snow`](https://ryx168.github.io/hk4rw_Qz7mNp_vL2d/?scene=snow) | ink-wash on paper: overcast, snow instead of petals, red plum on a sparse tree |
 | 晨 | First Light | [`?scene=dawn`](https://ryx168.github.io/hk4rw_Qz7mNp_vL2d/?scene=dawn) | the sun rises instead of sets, through peach river mist |
+| 光 | Yellowknife · Northern Lights | [`?scene=aurora`](https://ryx168.github.io/hk4rw_Qz7mNp_vL2d/?scene=aurora) | its own set (`src/yellowknife.js`): the frozen bay of Great Slave Lake, black spruce, lit tipis and houseboats on the ice, two watchers; the aurora breaks overhead at ~40 s |
 
 ![title, duel and looking-up frames from each of the four films](docs/samples.jpg)
 

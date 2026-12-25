@@ -8,7 +8,7 @@ on:
       scene:
         description: which film to render
         type: choice
-        options: [all, dusk, moon, snow, dawn]
+        options: [all, dusk, moon, snow, dawn, aurora]
         default: all
       chunks:
         description: parallel jobs per film (1710 frames each)
@@ -40,7 +40,7 @@ jobs:
       - run: npm run build
       - name: capture stills (title, duel, looking up) for each film
         run: |
-          for s in dusk moon snow dawn; do
+          for s in dusk moon snow dawn aurora; do
             for f in 150 1020 1380; do node scripts/render.mjs --scene $s --start $f --end $f --out stills/$s; done
           done
           find stills -name '*.png' | sort
@@ -70,7 +70,7 @@ jobs:
         run: |
           python3 - "${{ inputs.scene }}" "${{ inputs.chunks }}" <<'PY' >> "$GITHUB_OUTPUT"
           import json, sys
-          scenes = ["dusk", "moon", "snow", "dawn"] if sys.argv[1] == "all" else [sys.argv[1]]
+          scenes = ["dusk", "moon", "snow", "dawn", "aurora"] if sys.argv[1] == "all" else [sys.argv[1]]
           n = int(sys.argv[2]); total = 1710; per = -(-total // n)
           frames = [{"scene": s, "start": a, "end": min(total - 1, a + per - 1)} for s in scenes for a in range(0, total, per)]
           print("frames=" + json.dumps({"include": frames}))
@@ -111,7 +111,7 @@ jobs:
       - name: stitch with ffmpeg
         run: |
           case "${{ matrix.scene }}" in
-            dusk) name=cherry_blossoms ;; moon) name=moonlight ;; snow) name=winter_plum ;; dawn) name=first_light ;;
+            dusk) name=cherry_blossoms ;; moon) name=moonlight ;; snow) name=winter_plum ;; dawn) name=first_light ;; aurora) name=yellowknife_aurora ;;
           esac
           n=$(ls all | wc -l); echo "$n frames"; test "$n" -eq 1710
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
@@ -138,4 +138,4 @@ jobs:
           ls -la out
           tag="run-${{ github.run_number }}"
           gh release create "$tag" out/* --title "Cherry Blossoms films $tag" \
-            --notes "Scene(s): ${{ inputs.scene }}. 57 s each, 30 fps, ${{ inputs.width }}x${{ inputs.height }}, rendered on GitHub Actions in ${{ inputs.chunks }} chunks per film. dusk = cherry_blossoms, moon = moonlight, snow = winter_plum, dawn = first_light."
+            --notes "Scene(s): ${{ inputs.scene }}. 57 s each, 30 fps, ${{ inputs.width }}x${{ inputs.height }}, rendered on GitHub Actions in ${{ inputs.chunks }} chunks per film. dusk = cherry_blossoms, moon = moonlight, snow = winter_plum, dawn = first_light, aurora = yellowknife_aurora."

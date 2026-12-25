@@ -10,6 +10,11 @@ import { makePuppet } from './puppet.js';
 import { makePost } from './post.js';
 import { smooth, clamp, lerp } from './util.js';
 import { S, SCENE_ID, SCENE_IDS } from './scenes.js';
+import { makeYellowknife } from './yellowknife.js';
+
+// The Yellowknife film builds its own set (frozen bay, spruce, tipis, watchers); every
+// other film is the lakeside duel.
+const YK = S.world === 'yellowknife';
 
 const DURATION = 57, FPS = 30;
 const RENDER_MODE = new URLSearchParams(location.search).has('render');
@@ -33,25 +38,29 @@ const U = {
 };
 
 scene.add(makeSky(U));
+let tree, puppet, birds, yk;
+if (YK) yk = makeYellowknife(scene, U);
+else {
 scene.add(makeMountains());
 scene.add(makeMist(U));
 scene.add(makeLake(U, scene.fog));
 scene.add(makeGround());
 scene.add(makeGrass(U));
 
-const tree = makeTree(U);
+tree = makeTree(U);
 tree.position.set(0, groundHeight(0, 0) - 0.1, 0);
 scene.add(tree);
 
-const puppet = makePuppet();
+puppet = makePuppet();
 const P = new THREE.Vector3(1.7, groundHeight(1.7, 0.7), 0.7);
 puppet.root.position.copy(P);
 scene.add(puppet.root);
 U.uCenter.value.set(P.x, P.y + 5, P.z);
 U.uGustPos.value.set(P.x, P.y + 1.2, P.z);
 
+}
 scene.add(makePetals(U));
-const birds = makeBirds(); scene.add(birds);
+if (!YK) { birds = makeBirds(); scene.add(birds); }
 
 const sun = new THREE.DirectionalLight(S.light.color, S.light.intensity);
 sun.target.position.set(0, 1, 0);
@@ -62,7 +71,7 @@ const post = makePost(renderer, scene, camera);
 
 // ---------- timeline ----------
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const SHOTS = [
+const SHOTS = YK ? yk.shots : [
   { t0: 0,  t1: 9,  fov: 40, a: [V(-16, 4.8, 28), V(2, 4.5, -60)],  b: [V(-11, 4.2, 23), V(2, 4.2, -60)] },
   { t0: 9,  t1: 18, fov: 40, a: [V(12, 2.6, 13), V(0.6, 4.2, 0)],   b: [V(6.5, 2.8, 8.5), V(1.0, 3.8, 0.3)] },
   { t0: 18, t1: 28, fov: 36, a: [V(2.6, 2.9, 7.2), V(1.7, 3.0, 0.7)], b: [V(2.4, 2.75, 5.4), V(1.7, 2.9, 0.7)] },
@@ -71,16 +80,18 @@ const SHOTS = [
   { t0: 44, t1: 50, fov: 52, a: [V(3.4, 2.45, 2.6), V(0.4, 6.0, -3.5)],  b: [V(2.9, 2.6, 1.9), V(0.2, 6.5, -4.0)] },
   { t0: 50, t1: 57.5, fov: 40, a: [V(6, 3.2, 11), V(0, 3.6, -12)],   b: [V(16, 5.5, 32), V(0, 4, -20)] },
 ];
-const GUSTS = [[35.2, 0.45], [36.4, 1.0], [41.6, 0.8]];
-const DIPS = [9, 50];
+const GUSTS = YK ? [] : [[35.2, 0.45], [36.4, 1.0], [41.6, 0.8]];
+const DIPS = YK ? yk.dips : [9, 50];
 
 const _p = new THREE.Vector3(), _l = new THREE.Vector3();
 function setCamera(t) {
   let s = SHOTS[SHOTS.length - 1];
   for (const sh of SHOTS) if (t >= sh.t0 && t < sh.t1) { s = sh; break; }
   const u = smooth((t - s.t0) / (s.t1 - s.t0));
-  _p.lerpVectors(s.a[0], s.b[0], u); _l.lerpVectors(s.a[1], s.b[1], u);
-  camera.position.copy(_p); camera.lookAt(_l);
+  if (!(YK && yk.setCam(camera, s, u))) {
+    _p.lerpVectors(s.a[0], s.b[0], u); _l.lerpVectors(s.a[1], s.b[1], u);
+    camera.position.copy(_p); camera.lookAt(_l);
+  }
   if (camera.fov !== s.fov) { camera.fov = s.fov; camera.updateProjectionMatrix(); }
 }
 const ramp = (t, a, b) => smooth((t - a) / (b - a));
@@ -108,8 +119,8 @@ function update(t) {
   let g = null; for (const x of GUSTS) if (t >= x[0]) g = x;
   U.uGust.value = g ? g[1] : 0; U.uGustT.value = g ? t - g[0] : 0;
   const gustNow = g ? g[1] * (1 - Math.exp(-(t - g[0]) * 5)) * Math.exp(-(t - g[0]) * 0.75) : 0;
-  puppet.update(t, gustNow);
-  birds.userData.update(t);
+  if (YK) yk.update(t);
+  else { puppet.update(t, gustNow); birds.userData.update(t); }
   setCamera(t);
   // fades: in, out, and two quick dips at hard cuts
   let fade = ramp(t, 0, 1.8) * (1 - ramp(t, 55.3, 57));
@@ -149,7 +160,7 @@ if (RENDER_MODE) {
   addEventListener('keydown', (e) => {
     if (e.code === 'Space') { e.preventDefault(); paused = !paused; if (paused) pausedAt = performance.now(); else start += performance.now() - pausedAt; }
     if (e.key === 'r' || e.key === 'R') { start = performance.now(); paused = false; }
-    const n = parseInt(e.key, 10);                                  // 1-4 switch film
+    const n = parseInt(e.key, 10);                                  // number keys switch film
     if (n >= 1 && n <= SCENE_IDS.length && SCENE_IDS[n - 1] !== SCENE_ID) location.search = `?scene=${SCENE_IDS[n - 1]}`;
   });
   // warm the shaders on a black frame so the first second is not a stutter

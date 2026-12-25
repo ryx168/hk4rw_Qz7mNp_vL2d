@@ -29,6 +29,7 @@ const BASE = {
   birds: 0x120a14,
   blossom: { a: [0.93, 0.50, 0.64], b: [1.0, 0.80, 0.86], back: [1.0, 0.85, 0.60], backAmt: 0.75, perTip: 14 },
   petals: { shape: 'petal', a: [0.96, 0.72, 0.80], b: [1.0, 0.90, 0.93], back: [1.0, 0.86, 0.62], backAmt: 0.7, alt: [0, 0, 0], altFrac: 0.0, fall: 1.0, size: 1.0 },
+  aurora: { amt: 0.0, low: [0.20, 1.0, 0.55], high: [0.70, 0.25, 0.95], edge: [1.0, 0.35, 0.55], center: -2.0, speed: 1.0, boost: '0.0', boostAmt: 0.0, boostShift: 0.0 },
 };
 
 // shallow-merge one level deep: override only what a scene changes
@@ -112,6 +113,29 @@ export const SCENES = {
     trunk: 0x0d0b12, birds: 0x15121b,
     blossom: { a: [0.97, 0.78, 0.76], b: [1.0, 0.95, 0.93], back: [1.0, 0.90, 0.78], backAmt: 0.7 },
     petals: { a: [0.98, 0.84, 0.82], b: [1.0, 0.96, 0.94], back: [1.0, 0.92, 0.80], backAmt: 0.7 },
+  }),
+
+  // 光 Yellowknife: a different set, not the duel. The frozen bay of Great Slave Lake,
+  // black-spruce shores, houseboats and lit canvas tipis on the ice, two watchers with a
+  // tripod. Green curtains with violet tops build to a substorm overhead at ~40 s.
+  aurora: scene({
+    world: 'yellowknife',
+    title: { zh: '光', en: 'Yellowknife · Northern Lights', color: '#e2f8ee', shadow: 'rgba(0,12,10,.75)' },
+    exposure: 1.05, bloom: 0.7, sunEl: [0.09, 0.06],
+    fog: { color: 0x0a1820, near: 60, far: 1300 },
+    light: { color: 0x8fe8c0, intensity: 0.9 },
+    hemi: { sky: 0x2a5a70, ground: 0x0a1016, intensity: 0.8 },
+    sky: {
+      hor: [0.035, 0.075, 0.095], low: [0.02, 0.045, 0.07], mid: [0.01, 0.025, 0.05], up: [0.005, 0.012, 0.03], top: [0.002, 0.004, 0.015],
+      horGlow: [0.40, 0.75, 0.70], horGlowAmt: 0.0,
+      disk: [0.92, 0.96, 1.0], diskAmt: 0.0, diskEdge: [0.99905, 0.99925],
+      glow: [0.60, 0.80, 0.90], glowAmt: 0.0, glowPow: 160.0,
+      cloud: [0.20, 0.35, 0.40], cloudAmt: 0.0,
+      stars: 1.1,
+    },
+    petals: { shape: 'flake', a: [0.55, 0.62, 0.66], b: [0.80, 0.85, 0.88], back: [0.6, 0.95, 0.8], backAmt: 0.3, fall: 0.35, size: 0.6 },
+    aurora: { amt: 4.2, center: -3.0, low: [0.06, 1.0, 0.40], high: [0.62, 0.18, 0.95],
+      boost: 'smoothstep(37.0, 41.0, uTime) * (1.0 - smoothstep(49.0, 54.0, uTime))', boostAmt: 0.8, boostShift: 2.6 },
   }),
 };
 
