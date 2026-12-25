@@ -57,13 +57,14 @@ export const GLSL_SKY = /* glsl */`
         vec2 p = d.xz / (d.y + 0.035) * (1.0 + fi * 2.2) * 0.35;
         float curve = p.y + 0.55 * sin(p.x * 1.7 + at * 0.06) + 0.30 * sin(p.x * 4.1 - at * 0.09 + 1.7)
                     + 0.60 * (vnoise(vec2(p.x * 2.2 + 3.1, at * 0.04)) - 0.5);
-        float band = exp(-abs(curve - aCenter) * 7.0)
-                   + 0.55 * exp(-abs(curve - (aCenter + 1.5)) * 5.0);
+        float b1 = exp(-abs(curve - aCenter) * 7.0);
+        float b2 = 0.55 * exp(-abs(curve - (aCenter + 1.5)) * 5.0);
         float rays = vnoise(vec2(p.x * 14.0 + curve * 1.5, at * 0.25)); rays = 0.15 + 0.85 * rays * rays;
         rays *= 0.6 + 0.4 * vnoise(vec2(p.x * 2.3 - at * 0.06, 7.0));
-        vec3 col = mix(${v3(S.aurora.low)}, ${v3(S.aurora.high)}, smoothstep(0.25, 1.0, fi));
+        vec3 col = mix(${v3(S.aurora.low)}, ${v3(S.aurora.high)}, smoothstep(${f1(S.aurora.purpleFrom)}, 0.9, fi));
         col = mix(${v3(S.aurora.edge)}, col, smoothstep(0.0, 0.12, fi));
-        acc += col * band * rays * (1.0 - fi * 0.8);
+        vec3 col2 = mix(col, ${v3(S.aurora.high)}, ${f1(S.aurora.purple2)});   // the second curtain leans violet
+        acc += (col * b1 + col2 * b2) * rays * (1.0 - fi * 0.8);
       }
       c += acc * (${f1(S.aurora.amt)} * (1.0 + ${f1(S.aurora.boostAmt)} * storm) / 16.0) * smoothstep(0.0, 0.06, d.y);
     }` : ''}

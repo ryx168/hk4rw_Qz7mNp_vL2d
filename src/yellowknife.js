@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32, makeNoise1D, GLSL_NOISE, GLSL_SKY } from './util.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
+import { mulberry32, makeNoise1D, GLSL_NOISE } from './util.js';
 import { S } from './scenes.js';
 
 // 光 Yellowknife: the frozen bay of Great Slave Lake on an aurora night. Black-spruce
@@ -69,47 +70,60 @@ function nearSpruce(h, rnd, mat) {
 }
 
 // ---------- the frozen bay ----------
+// Mostly wind-polished black ice, a true planar mirror (three's Reflector renders the scene
+// from a camera below the ice), so the spruce, the tipis, the houseboats and the aurora all
+// stand upside down in it. Drifted snow lies in patches; tipis and windows pool warm light.
 function makeIce(U, fog, glows) {
-  const mat = new THREE.ShaderMaterial({
-    fog: false,
+  const shader = {
+    name: 'YellowknifeIce',
     uniforms: {
-      uSun: U.uSun, uTime: U.uTime, uAur: U.uAur,
-      uGlow: { value: glows },
+      color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null },
+      uTime: { value: 0 }, uAur: { value: 1 }, uGlow: { value: glows },
       uFogColor: { value: fog.color }, uFogNear: { value: fog.near }, uFogFar: { value: fog.far },
     },
     vertexShader: /* glsl */`
-      varying vec3 vWorld;
-      void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vWorld;
+      void main(){ vUv = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uSun, uFogColor; uniform float uTime, uFogNear, uFogFar, uAur; uniform vec4 uGlow[8];
-      varying vec3 vWorld;
+      uniform sampler2D tDiffuse; uniform vec3 uFogColor; uniform float uTime, uFogNear, uFogFar, uAur; uniform vec4 uGlow[8];
+      varying vec4 vUv; varying vec3 vWorld;
       ${GLSL_NOISE}
-      ${GLSL_SKY}
       void main(){
         vec3 toP = vWorld - cameraPosition; float dist = length(toP); vec3 d = toP / dist;
         vec2 q = vWorld.xz;
-        float drift = fbm(vec2(q.x * 0.05, q.y * 0.22));                  // wind-packed snow
-        float ice = smoothstep(0.50, 0.62, fbm(q * 0.016 + 4.0));          // swept black ice
+        float drift = fbm(vec2(q.x * 0.05, q.y * 0.22));
+        float ice = smoothstep(0.37, 0.46, fbm(q * 0.016 + 4.0));
         vec3 snow = mix(vec3(0.075, 0.10, 0.135), vec3(0.15, 0.19, 0.23), drift);
-        snow += vec3(0.03, 0.16, 0.10) * (uAur - 0.6);                     // aurora light on the snow
-        vec3 r = vec3(d.x, -d.y, d.z);
-        float fres = 0.3 + 0.7 * pow(1.0 - max(-d.y, 0.0), 3.0);
-        vec3 iceCol = mix(vec3(0.006, 0.01, 0.015), skyColor(r, uSun) * 0.9, fres);
+        snow += vec3(0.03, 0.16, 0.10) * (uAur - 0.6);
+        // the mirror: a soft 5-tap read, nudged by the slightly uneven ice
+        vec4 uv = vUv;
+        uv.xy += (vec2(vnoise(q * 0.5), vnoise(q * 0.5 + 7.3)) - 0.5) * 0.003 * vUv.w;
+        float s = 0.0025 * vUv.w;
+        vec3 refl = texture2DProj(tDiffuse, uv).rgb * 0.4
+                  + (texture2DProj(tDiffuse, uv + vec4(s, 0.0, 0.0, 0.0)).rgb + texture2DProj(tDiffuse, uv - vec4(s, 0.0, 0.0, 0.0)).rgb
+                   + texture2DProj(tDiffuse, uv + vec4(0.0, s, 0.0, 0.0)).rgb + texture2DProj(tDiffuse, uv - vec4(0.0, s, 0.0, 0.0)).rgb) * 0.15;
+        float fres = 0.45 + 0.55 * pow(1.0 - max(-d.y, 0.0), 3.0);
+        vec3 iceCol = vec3(0.004, 0.007, 0.010) + refl * fres * 0.85;
         float crack = smoothstep(0.018, 0.0, abs(fbm(q * 0.08 + 9.0) - 0.5));
-        iceCol += vec3(0.22, 0.32, 0.36) * crack * 0.22;
+        iceCol += vec3(0.22, 0.32, 0.36) * crack * 0.12;
         vec3 col = mix(snow, iceCol, ice);
-        for (int i = 0; i < 8; i++) {                                      // warm pools under windows and tipis
+        for (int i = 0; i < 8; i++) {
           vec4 g = uGlow[i];
           float dd = length(q - g.xz);
-          col += vec3(1.0, 0.58, 0.26) * exp(-dd * dd / max(g.w * g.w, 0.001)) * 0.45 * step(0.001, g.w) * mix(1.0, 1.8, ice);
+          col += vec3(1.0, 0.58, 0.26) * exp(-dd * dd / max(g.w * g.w, 0.001)) * 0.35 * step(0.001, g.w) * (1.0 - 0.6 * ice);
         }
         col = mix(col, uFogColor, smoothstep(uFogNear, uFogFar, dist));
         gl_FragColor = vec4(col, 1.0);
       }`,
+  };
+  const ice = new Reflector(new THREE.PlaneGeometry(4000, 4000), {
+    shader, clipBias: 0.003, multisample: 0,
+    textureWidth: Math.round(innerWidth * 0.5), textureHeight: Math.round(innerHeight * 0.5),
   });
-  const geo = new THREE.PlaneGeometry(4000, 4000, 1, 1);
-  geo.rotateX(-Math.PI / 2);
-  return new THREE.Mesh(geo, mat);
+  ice.material.uniforms.uTime = U.uTime;      // Reflector clones the uniforms; share the live ones
+  ice.material.uniforms.uAur = U.uAur;
+  ice.rotation.x = -Math.PI / 2;
+  return ice;
 }
 
 // ---------- houseboats ----------
@@ -285,14 +299,14 @@ export function makeYellowknife(scene, U) {
   // ---------- camera ----------
   // looking straight up: lookAt needs a target that is not exactly overhead
   const SHOTS = [
-    { t0: 0,  t1: 9,  fov: 46, a: [V(-6, 2.4, 22), V(14, 9, -200)],   b: [V(-2, 2.1, 17), V(10, 9.5, -200)] },
-    { t0: 9,  t1: 17, fov: 40, a: [V(4, 1.5, 10), V(-20, 8, -60)],    b: [V(1, 1.5, 3), V(-14, 9, -70)] },
+    { t0: 0,  t1: 9,  fov: 46, a: [V(-6, 1.1, 22), V(14, 8, -200)],   b: [V(-2, 0.9, 17), V(10, 8.5, -200)] },
+    { t0: 9,  t1: 17, fov: 40, a: [V(4, 0.6, 10), V(-20, 6, -60)],    b: [V(1, 0.6, 3), V(-14, 7, -70)] },
     { t0: 17, t1: 25, fov: 38, a: [V(10, 1.6, -26), V(26, 5, -48)],   b: [V(13, 1.7, -30), V(26, 6.5, -48)] },
     { t0: 25, t1: 32, fov: 40, a: [V(-6, 0.9, -58), V(-2, 6, -110)],  b: [V(2, 0.9, -64), V(0, 7, -110)] },
     { t0: 32, t1: 39, fov: 42, a: [V(6.5, 1.1, -1.0), V(5.0, 2.6, -14)], b: [V(4.4, 1.1, -0.6), V(5.0, 3.6, -14)] },
     { t0: 39, t1: 48, fov: 78, up: true, a: [V(4.6, 1.6, -5.5), 0], b: [V(4.6, 1.6, -5.5), 1.4] },
-    { t0: 48, t1: 52, fov: 50, a: [V(-4, 0.8, 4), V(-40, 14, -120)], b: [V(2, 0.8, 2), V(-10, 15, -130)] },
-    { t0: 52, t1: 57.5, fov: 44, a: [V(0, 3, 26), V(4, 12, -200)],    b: [V(0, 9, 62), V(4, 14, -200)] },
+    { t0: 48, t1: 52, fov: 50, a: [V(-4, 0.3, 4), V(-40, 5, -120)], b: [V(2, 0.3, 2), V(-10, 6, -130)] },
+    { t0: 52, t1: 57.5, fov: 44, a: [V(0, 0.5, 26), V(4, 8, -200)],   b: [V(0, 9, 62), V(4, 14, -200)] },
   ];
   U.uCenter.value.set(4, 6, -8);         // diamond dust around the watchers
 

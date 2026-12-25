@@ -106,6 +106,7 @@ jobs:
       matrix:
         scene: ${{ fromJson(needs.plan.outputs.scenes) }}
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { pattern: "frames-${{ matrix.scene }}-*", path: all, merge-multiple: true }
       - name: stitch with ffmpeg
@@ -116,7 +117,13 @@ jobs:
           n=$(ls all | wc -l); echo "$n frames"; test "$n" -eq 1710
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p out
-          ffmpeg -y -framerate 30 -i all/f%05d.png -c:v libx264 -pix_fmt yuv420p -crf 17 -preset slow -movflags +faststart out/$name.mp4
+          # the Yellowknife film has a score, synthesised from code by scripts/bgm.mjs
+          audio=()
+          if [ "${{ matrix.scene }}" = aurora ]; then
+            node scripts/bgm.mjs --out bgm.wav --seconds 57
+            audio=(-i bgm.wav -map 0:v -map 1:a -c:a aac -b:a 192k -shortest)
+          fi
+          ffmpeg -y -framerate 30 -i all/f%05d.png "${audio[@]}" -c:v libx264 -pix_fmt yuv420p -crf 17 -preset slow -movflags +faststart out/$name.mp4
           ffmpeg -y -i out/$name.mp4 -vf "select='not(mod(n\,171))',scale=640:-1,tile=5x2" -frames:v 1 out/${name}_contact_sheet.png
           ls -la out
       - uses: actions/upload-artifact@v4
