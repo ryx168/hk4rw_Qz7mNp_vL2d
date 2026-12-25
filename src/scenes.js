@@ -29,7 +29,7 @@ const BASE = {
   birds: 0x120a14,
   blossom: { a: [0.93, 0.50, 0.64], b: [1.0, 0.80, 0.86], back: [1.0, 0.85, 0.60], backAmt: 0.75, perTip: 14 },
   petals: { shape: 'petal', a: [0.96, 0.72, 0.80], b: [1.0, 0.90, 0.93], back: [1.0, 0.86, 0.62], backAmt: 0.7, alt: [0, 0, 0], altFrac: 0.0, fall: 1.0, size: 1.0 },
-  aurora: { amt: 0.0, low: [0.20, 1.0, 0.55], high: [0.70, 0.25, 0.95], edge: [1.0, 0.35, 0.55], center: -2.0, speed: 1.0, boost: '0.0', boostAmt: 0.0, boostShift: 0.0, purpleFrom: 0.25, purple2: 0.0 },
+  aurora: { amt: 0.0, low: [0.20, 1.0, 0.55], high: [0.70, 0.25, 0.95], edge: [1.0, 0.35, 0.55], center: -2.0, speed: 1.0, boost: '0.0', boostAmt: 0.0, boostShift: 0.0, purpleFrom: 0.25, purple2: 0.0, layers: 16 },
 };
 
 // shallow-merge one level deep: override only what a scene changes
@@ -120,6 +120,7 @@ export const SCENES = {
   // tripod. Green curtains with violet tops build to a substorm overhead at ~40 s.
   aurora: scene({
     world: 'yellowknife',
+    hq: true,                                   // MSAA, full-res mirror, light grain (the other films keep their look)
     title: { zh: '光', en: 'Yellowknife · Northern Lights', color: '#e2f8ee', shadow: 'rgba(0,12,10,.75)' },
     exposure: 1.05, bloom: 0.7, sunEl: [0.09, 0.06],
     fog: { color: 0x0a1820, near: 60, far: 1300 },
@@ -134,7 +135,7 @@ export const SCENES = {
       stars: 1.1,
     },
     petals: { shape: 'flake', a: [0.55, 0.62, 0.66], b: [0.80, 0.85, 0.88], back: [0.6, 0.95, 0.8], backAmt: 0.3, fall: 0.35, size: 0.6 },
-    aurora: { amt: 4.4, center: -3.0, low: [0.08, 1.0, 0.45], high: [0.78, 0.22, 1.0], edge: [1.0, 0.30, 0.70], purpleFrom: 0.04, purple2: 0.7,
+    aurora: { amt: 4.4, center: -3.0, low: [0.08, 1.0, 0.45], high: [0.78, 0.22, 1.0], edge: [1.0, 0.30, 0.70], purpleFrom: 0.04, purple2: 0.7, layers: 40,
       boost: 'smoothstep(37.0, 41.0, uTime) * (1.0 - smoothstep(49.0, 54.0, uTime))', boostAmt: 0.8, boostShift: 2.6 },
   }),
 };

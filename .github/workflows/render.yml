@@ -91,6 +91,18 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: node scripts/render.mjs --scene ${{ matrix.scene }} --start ${{ matrix.start }} --end ${{ matrix.end }} --out frames --width ${{ inputs.width }} --height ${{ inputs.height }}
+      # 4K frames are ~7 MB PNGs, too many to ship: encode this chunk here instead, at the
+      # native size and as a lanczos 1080p, and the stitch job joins the segments losslessly.
+      - name: encode chunk segments (4K renders)
+        if: ${{ fromJson(inputs.width) > 2560 }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          n=$(ls frames | wc -l); echo "$n frames"; test "$n" -eq $(( ${{ matrix.end }} - ${{ matrix.start }} + 1 ))
+          mkdir -p seg; id=$(printf %05d ${{ matrix.start }})
+          x264="-c:v libx264 -preset slow -pix_fmt yuv420p -x264-params aq-mode=3 -g 60"
+          ffmpeg -y -framerate 30 -start_number ${{ matrix.start }} -i frames/f%05d.png $x264 -crf 14 seg/uhd_$id.mp4
+          ffmpeg -y -framerate 30 -start_number ${{ matrix.start }} -i frames/f%05d.png -vf scale=1920:1080:flags=lanczos $x264 -crf 14 seg/fhd_$id.mp4
+          rm -rf frames; mkdir frames; mv seg/* frames/; ls -la frames
       - uses: actions/upload-artifact@v4
         with:
           name: frames-${{ matrix.scene }}-${{ matrix.start }}
@@ -114,16 +126,26 @@ jobs:
           case "${{ matrix.scene }}" in
             dusk) name=cherry_blossoms ;; moon) name=moonlight ;; snow) name=winter_plum ;; dawn) name=first_light ;; aurora) name=yellowknife_aurora ;;
           esac
-          n=$(ls all | wc -l); echo "$n frames"; test "$n" -eq 1710
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
           mkdir -p out
           # the Yellowknife film has a score, synthesised from code by scripts/bgm.mjs
           audio=()
           if [ "${{ matrix.scene }}" = aurora ]; then
             node scripts/bgm.mjs --out bgm.wav --seconds 57
-            audio=(-i bgm.wav -map 0:v -map 1:a -c:a aac -b:a 192k -shortest)
+            audio=(-i bgm.wav -map 0:v -map 1:a -c:a aac -b:a 256k -shortest)
           fi
-          ffmpeg -y -framerate 30 -i all/f%05d.png "${audio[@]}" -c:v libx264 -pix_fmt yuv420p -crf 17 -preset slow -movflags +faststart out/$name.mp4
+          if ls all/uhd_*.mp4 >/dev/null 2>&1; then
+            # 4K run: join the chunk segments without re-encoding -> <name>_4k.mp4 and <name>.mp4 (1080p)
+            for q in uhd fhd; do
+              ls all/${q}_*.mp4 | sort | sed "s#^#file '#; s#\$#'#" > $q.txt
+              [ $q = uhd ] && o=out/${name}_4k.mp4 || o=out/$name.mp4
+              ffmpeg -y -f concat -safe 0 -i $q.txt "${audio[@]}" -c:v copy -movflags +faststart $o
+              n=$(ffprobe -v error -count_packets -select_streams v:0 -show_entries stream=nb_read_packets -of csv=p=0 $o); echo "$o: $n frames"; test "$n" -eq 1710
+            done
+          else
+            n=$(ls all | wc -l); echo "$n frames"; test "$n" -eq 1710
+            ffmpeg -y -framerate 30 -i all/f%05d.png "${audio[@]}" -c:v libx264 -pix_fmt yuv420p -crf 17 -preset slow -movflags +faststart out/$name.mp4
+          fi
           ffmpeg -y -i out/$name.mp4 -vf "select='not(mod(n\,171))',scale=640:-1,tile=5x2" -frames:v 1 out/${name}_contact_sheet.png
           ls -la out
       - uses: actions/upload-artifact@v4

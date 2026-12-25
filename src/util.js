@@ -49,11 +49,12 @@ export const GLSL_SKY = /* glsl */`
     if (d.y > 0.0) {
       vec3 acc = vec3(0.0);
       float at = uTime * ${f1(S.aurora.speed)};
-      float jit = hash21(gl_FragCoord.xy + fract(uTime) * 61.0);
+      // interleaved-gradient dither between the sheets: smooth, and steady from frame to frame
+      float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
       float storm = ${S.aurora.boost};                 // 0..1: the substorm, when the sky breaks open
       float aCenter = ${f1(S.aurora.center)} + ${f1(S.aurora.boostShift)} * storm;
-      for (int i = 0; i < 16; i++) {
-        float fi = (float(i) + jit) / 16.0;
+      for (int i = 0; i < ${S.aurora.layers}; i++) {
+        float fi = (float(i) + jit) / ${f1(S.aurora.layers)};
         vec2 p = d.xz / (d.y + 0.035) * (1.0 + fi * 2.2) * 0.35;
         float curve = p.y + 0.55 * sin(p.x * 1.7 + at * 0.06) + 0.30 * sin(p.x * 4.1 - at * 0.09 + 1.7)
                     + 0.60 * (vnoise(vec2(p.x * 2.2 + 3.1, at * 0.04)) - 0.5);
@@ -66,7 +67,7 @@ export const GLSL_SKY = /* glsl */`
         vec3 col2 = mix(col, ${v3(S.aurora.high)}, ${f1(S.aurora.purple2)});   // the second curtain leans violet
         acc += (col * b1 + col2 * b2) * rays * (1.0 - fi * 0.8);
       }
-      c += acc * (${f1(S.aurora.amt)} * (1.0 + ${f1(S.aurora.boostAmt)} * storm) / 16.0) * smoothstep(0.0, 0.06, d.y);
+      c += acc * (${f1(S.aurora.amt)} * (1.0 + ${f1(S.aurora.boostAmt)} * storm) / ${f1(S.aurora.layers)}) * smoothstep(0.0, 0.06, d.y);
     }` : ''}
     return c;
   }

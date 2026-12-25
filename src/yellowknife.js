@@ -117,8 +117,8 @@ function makeIce(U, fog, glows) {
       }`,
   };
   const ice = new Reflector(new THREE.PlaneGeometry(4000, 4000), {
-    shader, clipBias: 0.003, multisample: 0,
-    textureWidth: Math.round(innerWidth * 0.5), textureHeight: Math.round(innerHeight * 0.5),
+    shader, clipBias: 0.003, multisample: 4,
+    textureWidth: innerWidth, textureHeight: innerHeight,
   });
   ice.material.uniforms.uTime = U.uTime;      // Reflector clones the uniforms; share the live ones
   ice.material.uniforms.uAur = U.uAur;
